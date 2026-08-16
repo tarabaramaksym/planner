@@ -1,0 +1,25 @@
+{
+  "tickets": {
+    "a5faa82e-9c65-409a-b64e-490b23b9248b": {
+      "title": "Digtorio",
+      "path": ""
+    },
+    "8dd8f0f9-bf3b-4d82-8704-ee157e22066d": {
+      "title": "Core",
+      "path": "core"
+    },
+    "33d13b7e-b179-4485-beb6-3188ccf8f1ad": {
+      "title": "Gameplay",
+      "path": "gameplay"
+    },
+    "a48ec5ff-2ecd-42bc-a3aa-ddf413b37c9a": {
+      "title": "First person camera",
+      "path": "gameplay/first-person-camera"
+    },
+    "a4abd497-f337-4b75-ab8e-451a527689b4": {
+      "title": "Terrain",
+      "path": "terrain"
+    }
+  },
+  "dependencies": []
+}

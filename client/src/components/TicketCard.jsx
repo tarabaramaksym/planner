@@ -1,0 +1,271 @@
+import { useEffect, useRef, useState } from 'react';
+import { renderMarkdown } from '../markdown.js';
+
+function CardSummary({ text, band }) {
+  const wrapRef = useRef(null);
+  const [faded, setFaded] = useState(false);
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const check = () => setFaded(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text]);
+
+  return (
+    <div ref={wrapRef} className={`card-summary${band ? ' band' : ''}${faded ? ' faded' : ''}`}>
+      {text ? (
+        <div
+          className="card-summary-inner"
+          dangerouslySetInnerHTML={{ __html: renderMarkdown(text, '') }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+export default function TicketCard({
+  id,
+  title,
+  geometry,
+  selected,
+  dropTarget,
+  draft,
+  hidden,
+  onSelect,
+  onTitleChange,
+  onTitleCommit,
+  onTitleCancel,
+  onMove,
+  onMoveEnd,
+  onDropTarget,
+  onDrop,
+  onConnectStart,
+  onDragStart,
+  onDragEnd,
+  onAddChild,
+  onContextMenu,
+  scale,
+  children,
+  summary,
+  summaryBand,
+  color = 'white',
+}) {
+  const cardRef = useRef(null);
+  const dragRef = useRef(null);
+  const movedRef = useRef(false);
+  const scaleRef = useRef(scale);
+  const geomRef = useRef(geometry);
+  const [draftTitle, setDraftTitle] = useState('');
+  const committedRef = useRef(false);
+  const draftTitleRef = useRef('');
+
+  scaleRef.current = scale;
+  geomRef.current = geometry;
+  draftTitleRef.current = draftTitle;
+
+  useEffect(() => {
+    const onMovePtr = (e) => {
+      if (!dragRef.current) return;
+      const s = scaleRef.current;
+      const dx = (e.clientX - dragRef.current.startX) / s;
+      const dy = (e.clientY - dragRef.current.startY) / s;
+      if (!movedRef.current && Math.abs(dx) + Math.abs(dy) < 4) return;
+      movedRef.current = true;
+      onMove({
+        x: dragRef.current.origX + dx,
+        y: dragRef.current.origY + dy,
+        w: geomRef.current.w,
+        h: geomRef.current.h,
+      });
+    };
+
+    const onUp = (e) => {
+      if (!dragRef.current) return;
+      const s = scaleRef.current;
+      const dx = (e.clientX - dragRef.current.startX) / s;
+      const dy = (e.clientY - dragRef.current.startY) / s;
+      const next = {
+        x: dragRef.current.origX + dx,
+        y: dragRef.current.origY + dy,
+        w: geomRef.current.w,
+        h: geomRef.current.h,
+      };
+      dragRef.current = null;
+      if (movedRef.current) onMoveEnd(next);
+      movedRef.current = false;
+      onDragEnd?.();
+    };
+
+    window.addEventListener('pointermove', onMovePtr);
+    window.addEventListener('pointerup', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMovePtr);
+      window.removeEventListener('pointerup', onUp);
+    };
+  }, [onMove, onMoveEnd, onDragEnd]);
+
+  useEffect(() => {
+    if (!draft) return;
+    const onPointerDown = (e) => {
+      if (committedRef.current) return;
+      if (cardRef.current && cardRef.current.contains(e.target)) return;
+      const next = draftTitleRef.current.trim();
+      committedRef.current = true;
+      if (next) onTitleCommit?.(next);
+      else onTitleCancel?.();
+    };
+    window.addEventListener('pointerdown', onPointerDown, true);
+    return () => window.removeEventListener('pointerdown', onPointerDown, true);
+  }, [draft, onTitleCommit, onTitleCancel]);
+
+  const handleCardPointerDown = (e) => {
+    if (e.button !== 0) return;
+    if (draft || e.target.closest('.no-drag')) return;
+    e.stopPropagation();
+    onSelect?.();
+    dragRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: geomRef.current.x,
+      origY: geomRef.current.y,
+    };
+    movedRef.current = false;
+    onDragStart?.(id);
+  };
+
+  const handleTitleBlur = (e) => {
+    if (draft) return;
+    const next = e.target.value.trim();
+    if (next && next !== title) onTitleChange(next);
+    else e.target.value = title;
+  };
+
+  const handleTitleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (draft) {
+        const next = draftTitleRef.current.trim();
+        if (!next) {
+          committedRef.current = true;
+          onTitleCancel?.();
+        } else {
+          committedRef.current = true;
+          onTitleCommit?.(next);
+        }
+      } else {
+        e.target.blur();
+      }
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      if (draft) {
+        committedRef.current = true;
+        onTitleCancel?.();
+      } else {
+        e.target.value = title;
+        e.target.blur();
+      }
+    }
+  };
+
+  return (
+    <div
+      ref={cardRef}
+      className={`ticket-card ${selected ? 'selected' : ''} ${dropTarget ? 'drop-target' : ''} ${draft ? 'draft' : ''} ${hidden ? 'dimmed' : ''}`}
+      style={{
+        left: geometry.x,
+        top: geometry.y,
+        width: geometry.w,
+        height: geometry.h,
+      }}
+      data-ticket-id={id}
+      onPointerDown={handleCardPointerDown}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onSelect?.();
+        onContextMenu?.(e, id);
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        onDropTarget?.(true);
+      }}
+      onDragLeave={() => onDropTarget?.(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onDrop?.();
+      }}
+    >
+      <div className={`ticket-header color-${color || 'white'}`}>
+        {draft ? (
+          <input
+            className="ticket-title no-drag"
+            value={draftTitle}
+            placeholder="Ticket title"
+            autoFocus
+            onPointerDown={(e) => e.stopPropagation()}
+            onChange={(e) => setDraftTitle(e.target.value)}
+            onKeyDown={handleTitleKeyDown}
+          />
+        ) : (
+          <input
+            className="ticket-title no-drag"
+            key={title}
+            defaultValue={title}
+            onPointerDown={(e) => e.stopPropagation()}
+            onBlur={handleTitleBlur}
+            onKeyDown={handleTitleKeyDown}
+          />
+        )}
+        {!draft && (
+          <button
+            type="button"
+            className="card-plus no-drag"
+            title="Add child"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onAddChild?.(id);
+            }}
+          >
+            +
+          </button>
+        )}
+      </div>
+      <div className="ticket-body">
+        {(summary || summaryBand) && <CardSummary text={summary} band={summaryBand} />}
+        {summaryBand ? <div className="ticket-nest">{children}</div> : children}
+      </div>
+      {selected && !draft && (
+        <>
+          <div
+            className="reparent-handle no-drag"
+            draggable
+            title="Drag onto another card to nest"
+            onPointerDown={(e) => e.stopPropagation()}
+            onDragStart={(e) => {
+              e.stopPropagation();
+              e.dataTransfer.setData('text/ticket-id', id);
+              e.dataTransfer.effectAllowed = 'move';
+              onDragStart?.(id);
+            }}
+            onDragEnd={() => onDragEnd?.()}
+          />
+          <div
+            className="connect-handle no-drag"
+            title="Click then click another card to link"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              onConnectStart?.();
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}

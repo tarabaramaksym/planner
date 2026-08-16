@@ -1,0 +1,13 @@
+{
+  "tickets": {
+    "11f6af40-9737-44d9-adb7-ce5b6fdcd20b": {
+      "title": "Test Project",
+      "path": ""
+    },
+    "9f8481bc-9200-44a9-b7b7-4def11940a3c": {
+      "title": "Auth Service",
+      "path": "auth-service"
+    }
+  },
+  "dependencies": []
+}
