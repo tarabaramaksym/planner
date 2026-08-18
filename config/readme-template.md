@@ -17,6 +17,12 @@ planner_workspace/         this folder, at the root of the target project
     ai-details.md
     ai-logs.md
     child-ticket/
+
+planner_data/              sibling of planner_workspace — Data tab
+  group-name/
+    meta.json              {} or { "path" } or { "files": [...] }
+    local.csv              optional local files
+    nested/
 ```
 
 ## map.json
@@ -42,3 +48,23 @@ planner_workspace/         this folder, at the root of the target project
 - To add a dependency: look up ids in `map.json` and append to `dependencies`.
 - Do not put layout or coordinates in `map.json`. Ignore `x,y,w,h` in `meta.json`.
 - Missing markdown files mean empty content.
+
+## Data
+
+`planner_data/` sits next to `planner_workspace/`. The Data tab lists `.csv`, `.json`, and `.gd` files from each group folder plus any external files that folder's `meta.json` points at. Other types (including `.md`) are ignored.
+
+`meta.json` is only read inside `planner_data`. Paths are relative to the target project root:
+
+```json
+{}
+```
+
+```json
+{ "path": "configs" }
+```
+
+```json
+{ "files": ["data/items.csv", "data/stats.json"] }
+```
+
+External folders are shown as a virtual tree; files are not copied in. Local files in the same group are merged into that tree. Do not treat `planner_data` as a ticket.

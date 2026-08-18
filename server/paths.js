@@ -2,6 +2,7 @@ import path from 'path';
 import { getDb, getDefaultProjectParent, getRoots } from './db.js';
 
 export const PLANNER_WORKSPACE_DIR = 'planner_workspace';
+export const PLANNER_DATA_DIR = 'planner_data';
 
 export function isPlannerWorkspaceDir(absPath) {
   return path.basename(path.normalize(absPath)) === PLANNER_WORKSPACE_DIR;
@@ -18,6 +19,12 @@ export function targetProjectPath(workspacePath) {
   const abs = path.normalize(path.resolve(workspacePath));
   if (isPlannerWorkspaceDir(abs)) return path.dirname(abs);
   return abs;
+}
+
+export function plannerDataPath(workspacePath) {
+  const target = targetProjectPath(workspacePath);
+  if (!target) return null;
+  return path.join(target, PLANNER_DATA_DIR);
 }
 
 export function resolveRootFolderPath(root) {

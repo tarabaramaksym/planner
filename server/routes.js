@@ -29,6 +29,7 @@ import {
   scanRoot,
   normalizeLayout,
 } from './fs-sync.js';
+import { scanDataTree, getDataFile, setDataFile } from './data-sync.js';
 
 export function createRoutes(broadcast) {
   const router = Router();
@@ -238,6 +239,37 @@ export function createRoutes(broadcast) {
       }
       scanRoot(getRoot(rootId), { repair: true });
       const result = exportProject(rootId, path.resolve(targetPath));
+      res.json(result);
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
+  });
+
+  router.get('/roots/:id/data', (req, res) => {
+    try {
+      res.json({ tree: scanDataTree(req.params.id) });
+    } catch (e) {
+      res.status(404).json({ error: e.message });
+    }
+  });
+
+  router.get('/roots/:id/data/file', (req, res) => {
+    try {
+      const fileId = req.query.id;
+      if (!fileId) return res.status(400).json({ error: 'id required' });
+      res.json(getDataFile(req.params.id, fileId));
+    } catch (e) {
+      res.status(404).json({ error: e.message });
+    }
+  });
+
+  router.put('/roots/:id/data/file', (req, res) => {
+    try {
+      const { id: fileId, ...payload } = req.body;
+      if (!fileId) return res.status(400).json({ error: 'id required' });
+      markIgnore();
+      const result = setDataFile(req.params.id, fileId, payload);
+      broadcast({ type: 'data-changed', rootId: req.params.id, fileId });
       res.json(result);
     } catch (e) {
       res.status(400).json({ error: e.message });

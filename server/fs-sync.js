@@ -35,9 +35,11 @@ import {
 	isProjectPathRegistered,
 	plannerWorkspacePath,
 	targetProjectPath,
+	PLANNER_DATA_DIR,
 } from './paths.js';
 import { initNewProjectFiles, writeProjectReadme } from './defaults.js';
 import { layoutTree, placeBelowSiblings } from './layout.js';
+import { ensurePlannerDataDir } from './data-sync.js';
 
 const CONTENT_FILES = {
 	summary: 'summary.md',
@@ -176,6 +178,7 @@ function scanTicketDir(
 	};
 
 	for (const childSlug of listDirs(dirPath)) {
+		if (childSlug === PLANNER_DATA_DIR) continue;
 		const childRel = relativePath ? `${relativePath}/${childSlug}` : childSlug;
 		node.children.push(
 			scanTicketDir(
@@ -322,6 +325,7 @@ export function createRoot(title, folderPath) {
 	const resolvedTitle = (title && title.trim()) || prettyTitleFromPath(workspace);
 	initNewProjectFiles(workspace, id, resolvedTitle);
 	insertRoot({ id, title: resolvedTitle, folderPath: workspace });
+	ensurePlannerDataDir(workspace);
 	return scanRoot(getRoot(id), { repair: true });
 }
 
@@ -675,6 +679,7 @@ export function importProject(sourcePath, titleOverride = null) {
 
 	writeProjectReadme(workspace, title);
 	insertRoot({ id, title, folderPath: workspace });
+	ensurePlannerDataDir(workspace);
 	return scanRoot(getRoot(id), { repair: true });
 }
 

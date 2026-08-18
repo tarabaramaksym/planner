@@ -74,6 +74,7 @@ export default function TicketCardTree({
   onDraftCancel,
   parentBounds,
   scale,
+  colorHighlight = null,
 }) {
   const shared = {
     rootTree,
@@ -97,6 +98,7 @@ export default function TicketCardTree({
     onDraftCommit,
     onDraftCancel,
     scale,
+    colorHighlight,
   };
 
   const localDeps = dependencies.filter(
@@ -176,6 +178,7 @@ export default function TicketCardTree({
       summary={node.summary}
       summaryBand={hasNest}
       color={node.color || 'white'}
+      colorDimmed={Boolean(colorHighlight && !colorHighlight.has(node.color || 'white'))}
     >
       {boardRef && localDeps.length > 0 && (
         <DependencyArrows

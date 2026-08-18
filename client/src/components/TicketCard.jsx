@@ -53,6 +53,7 @@ export default function TicketCard({
   summary,
   summaryBand,
   color = 'white',
+  colorDimmed = false,
 }) {
   const cardRef = useRef(null);
   const dragRef = useRef(null);
@@ -175,7 +176,7 @@ export default function TicketCard({
   return (
     <div
       ref={cardRef}
-      className={`ticket-card ${selected ? 'selected' : ''} ${dropTarget ? 'drop-target' : ''} ${draft ? 'draft' : ''} ${hidden ? 'dimmed' : ''}`}
+      className={`ticket-card ${selected ? 'selected' : ''} ${dropTarget ? 'drop-target' : ''} ${draft ? 'draft' : ''} ${hidden ? 'dimmed' : ''} ${colorDimmed ? 'color-dimmed' : ''}`}
       style={{
         left: geometry.x,
         top: geometry.y,

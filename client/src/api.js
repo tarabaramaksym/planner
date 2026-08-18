@@ -20,6 +20,14 @@ export const api = {
   createRoot: (title, folderPath) =>
     request('/roots', { method: 'POST', body: JSON.stringify({ title, folderPath }) }),
   getTree: (rootId) => request(`/roots/${rootId}/tree`),
+  getDataTree: (rootId) => request(`/roots/${rootId}/data`),
+  getDataFile: (rootId, fileId) =>
+    request(`/roots/${rootId}/data/file?id=${encodeURIComponent(fileId)}`),
+  setDataFile: (rootId, fileId, payload) =>
+    request(`/roots/${rootId}/data/file`, {
+      method: 'PUT',
+      body: JSON.stringify({ id: fileId, ...payload }),
+    }),
   normalize: (rootId) => request(`/roots/${rootId}/normalize`, { method: 'POST' }),
 
   createTicket: (rootId, parentId, title, geometry) =>

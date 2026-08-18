@@ -2,7 +2,7 @@ import { useRef, useState, useCallback } from 'react';
 import TicketCardTree, { fitCardSize } from './TicketCardTree.jsx';
 import DependencyArrows, { findLca } from './DependencyArrows.jsx';
 import ContextMenu from './ContextMenu.jsx';
-import { BOARD_H, BOARD_MARGIN, BOARD_W, CARD_GAP, INNER_PAD, REGION_LABEL_SCALE, SCALE_MAX, SCALE_MIN } from '../constants.js';
+import { BOARD_H, BOARD_MARGIN, BOARD_W, CARD_GAP, INNER_PAD, REGION_LABEL_SCALE, SCALE_MAX, SCALE_MIN, TICKET_COLORS } from '../constants.js';
 
 function findNode(tree, id) {
   if (!tree) return null;
@@ -55,7 +55,7 @@ export function nextCardPosition(tree, parentId) {
   return { x: origin, y: bottom + CARD_GAP };
 }
 
-function RegionLabels({ tree, hiddenIds, draft, scale, onSelect }) {
+function RegionLabels({ tree, hiddenIds, draft, scale, onSelect, colorHighlight }) {
   const opacity = Math.min(1, Math.max(0, (REGION_LABEL_SCALE - scale) / 0.05));
   if (opacity <= 0) return null;
 
@@ -68,6 +68,7 @@ function RegionLabels({ tree, hiddenIds, draft, scale, onSelect }) {
         const size = fitCardSize(child, draft, hiddenIds);
         const x = (child.geometry?.x ?? BOARD_MARGIN) + size.w / 2;
         const y = (child.geometry?.y ?? BOARD_MARGIN) + size.h / 2;
+        const dimmed = colorHighlight && !colorHighlight.has(child.color || 'white');
         return (
           <div
             key={child.id}
@@ -80,7 +81,7 @@ function RegionLabels({ tree, hiddenIds, draft, scale, onSelect }) {
           >
             <button
               type="button"
-              className="region-label"
+              className={`region-label${dimmed ? ' color-dimmed' : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onSelect(child.id);
@@ -130,11 +131,24 @@ export default function Canvas({
   const [panning, setPanning] = useState(false);
   const [dropTargetId, setDropTargetId] = useState(null);
   const [menu, setMenu] = useState(null);
+  const [colorFilter, setColorFilter] = useState(() => new Set());
   const panStart = useRef(null);
   const panRef = useRef(pan);
   const scaleRef = useRef(scale);
   panRef.current = pan;
   scaleRef.current = scale;
+
+  const toggleColorFilter = (id) => {
+    setColorFilter((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const colorHighlight =
+    colorFilter.size > 0 && colorFilter.size < TICKET_COLORS.length ? colorFilter : null;
 
   const zoomTo = (nextScale, clientX, clientY) => {
     const current = scaleRef.current;
@@ -184,7 +198,8 @@ export default function Canvas({
   const handleWheel = useCallback((e) => {
     e.preventDefault();
     const current = scaleRef.current;
-    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    const speed = e.shiftKey ? 4 : 1;
+    const delta = e.deltaY > 0 ? 0.9 ** speed : 1.1 ** speed;
     zoomTo(current * delta, e.clientX, e.clientY);
   }, []);
 
@@ -260,6 +275,17 @@ export default function Canvas({
     <div className="main">
       <div className="toolbar">
         <span className="toolbar-title">{tree.title}</span>
+        <div className="toolbar-colors">
+          {TICKET_COLORS.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              className={`color-dot color-${c.id}${colorHighlight && colorFilter.has(c.id) ? ' active' : ''}${colorHighlight && !colorFilter.has(c.id) ? ' dimmed' : ''}`}
+              title={c.label}
+              onClick={() => toggleColorFilter(c.id)}
+            />
+          ))}
+        </div>
         <button className="btn" onClick={() => onStartDraft(tree.id)}>
           Add card
         </button>
@@ -342,6 +368,7 @@ export default function Canvas({
             onDraftCommit={onDraftCommit}
             onDraftCancel={onDraftCancel}
             scale={scale}
+            colorHighlight={colorHighlight}
           />
           <RegionLabels
             tree={tree}
@@ -349,6 +376,7 @@ export default function Canvas({
             draft={draft}
             scale={scale}
             onSelect={onSelect}
+            colorHighlight={colorHighlight}
           />
         </div>
       </div>

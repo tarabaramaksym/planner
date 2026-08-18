@@ -121,15 +121,80 @@ function TreeNode({
   );
 }
 
+function DataTreeNode({ node, depth, selectedId, collapsedIds, onSelect, onToggleCollapse }) {
+  if (node.isRoot) {
+    return (node.children || []).map((child) => (
+      <DataTreeNode
+        key={child.id}
+        node={child}
+        depth={0}
+        selectedId={selectedId}
+        collapsedIds={collapsedIds}
+        onSelect={onSelect}
+        onToggleCollapse={onToggleCollapse}
+      />
+    ));
+  }
+
+  const collapsed = collapsedIds.has(node.id);
+  const isFolder = node.kind !== 'file';
+  const hasChildren = isFolder && (node.children || []).length > 0;
+
+  return (
+    <div>
+      <div
+        className={`tree-item ${selectedId === node.id ? 'selected' : ''}`}
+        style={{ paddingLeft: 6 + depth * 12 }}
+        onClick={() => {
+          if (isFolder && hasChildren) onToggleCollapse(node.id);
+          onSelect(node.id);
+        }}
+      >
+        <button
+          type="button"
+          className={`tree-chevron ${hasChildren ? '' : 'empty'}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (hasChildren) onToggleCollapse(node.id);
+          }}
+        >
+          {hasChildren ? (collapsed ? '▸' : '▾') : '·'}
+        </button>
+        <span className="tree-label">{node.title}</span>
+      </div>
+      {!collapsed &&
+        hasChildren &&
+        node.children.map((child) => (
+          <DataTreeNode
+            key={child.id}
+            node={child}
+            depth={depth + 1}
+            selectedId={selectedId}
+            collapsedIds={collapsedIds}
+            onSelect={onSelect}
+            onToggleCollapse={onToggleCollapse}
+          />
+        ))}
+    </div>
+  );
+}
+
 export default function Nav({
+  mode,
+  onModeChange,
   roots,
   activeRootId,
   tree,
   selectedId,
   collapsedIds,
   hiddenIds,
+  dataTree,
+  selectedDataId,
+  dataCollapsedIds,
   onSelectRoot,
   onSelectTicket,
+  onSelectData,
+  onToggleDataCollapse,
   onCreateRoot,
   onStartDraft,
   onToggleCollapse,
@@ -152,8 +217,24 @@ export default function Nav({
 
   return (
     <aside className="panel panel-left">
+      <div className="mode-tabs">
+        <button
+          type="button"
+          className={`mode-tab ${mode === 'projects' ? 'active' : ''}`}
+          onClick={() => onModeChange('projects')}
+        >
+          Projects
+        </button>
+        <button
+          type="button"
+          className={`mode-tab ${mode === 'data' ? 'active' : ''}`}
+          onClick={() => onModeChange('data')}
+        >
+          Data
+        </button>
+      </div>
       <div className="panel-header">
-        <span>Projects</span>
+        <span>{mode === 'data' ? 'Data' : 'Projects'}</span>
         <button className="btn btn-icon" onClick={() => setShowNewRoot(true)} title="New project">
           +
         </button>
@@ -172,7 +253,7 @@ export default function Nav({
           ))}
         </ul>
 
-        {activeRootId && tree && (
+        {mode === 'projects' && activeRootId && tree && (
           <>
             <div className="panel-header tree-header">
               <span>Tree</span>
@@ -195,6 +276,22 @@ export default function Nav({
               onToggleHidden={onToggleHidden}
               onAddChild={onStartDraft}
               onContextMenu={onContextMenu}
+            />
+          </>
+        )}
+
+        {mode === 'data' && activeRootId && dataTree && (
+          <>
+            <div className="panel-header tree-header">
+              <span>Files</span>
+            </div>
+            <DataTreeNode
+              node={dataTree}
+              depth={0}
+              selectedId={selectedDataId}
+              collapsedIds={dataCollapsedIds}
+              onSelect={onSelectData}
+              onToggleCollapse={onToggleDataCollapse}
             />
           </>
         )}

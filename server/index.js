@@ -10,6 +10,7 @@ import { createRoutes } from './routes.js';
 import { startWatcher, restartWatcher, markIgnore } from './watcher.js';
 import { scanAllRoots } from './fs-sync.js';
 import { migrateRootPathsToAbsolute } from './paths.js';
+import { ensureAllPlannerData } from './data-sync.js';
 import { PORT, DEV_CLIENT_PORT } from './constants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,6 +53,7 @@ if (!isDev && fs.existsSync(distPath)) {
 
 try {
   scanAllRoots();
+  ensureAllPlannerData();
 } catch {
   /* empty workspace */
 }
