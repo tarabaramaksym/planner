@@ -233,6 +233,22 @@ export default function App() {
     }
   };
 
+  const handleGeometriesChange = (updates, flush) => {
+    setTree((prev) => {
+      let next = prev;
+      for (const { id, geometry } of updates) {
+        next = updateNodeGeometry(next, id, geometry);
+      }
+      return next;
+    });
+    if (!flush) return;
+    for (const { id, geometry } of updates) {
+      api.updateTicket(id, { rootId: activeRootId, geometry, flushToFile: true }).catch((e) =>
+        setError(e.message)
+      );
+    }
+  };
+
   const handleReparent = async (ticketId, newParentId) => {
     try {
       const result = await api.updateTicket(ticketId, {
@@ -416,6 +432,7 @@ export default function App() {
             onSelect={setSelectedId}
             onTitleChange={handleTitleChange}
             onGeometryChange={handleGeometryChange}
+            onGeometriesChange={handleGeometriesChange}
             onGeometryFlush={(id, g) => handleGeometryChange(id, g, true)}
             onReparent={handleReparent}
             onCreateDependency={handleCreateDependency}

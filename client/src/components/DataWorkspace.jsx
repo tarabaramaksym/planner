@@ -113,6 +113,7 @@ export default function DataWorkspace({ rootId, selectedNode, reloadToken, onErr
         <div className="data-empty-main muted">Loading...</div>
       ) : payload.type === 'csv' ? (
         <CsvEditor
+          key={selectedId}
           headers={payload.csv?.headers || []}
           rows={payload.csv?.rows || []}
           onChange={handleCsvChange}

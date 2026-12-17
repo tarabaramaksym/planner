@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { renderMarkdown } from '../markdown.js';
+import { useCanvasScale } from '../canvas-scale.js';
 
 function CardSummary({ text, band }) {
   const wrapRef = useRef(null);
@@ -7,7 +8,7 @@ function CardSummary({ text, band }) {
 
   useEffect(() => {
     const el = wrapRef.current;
-    if (!el) return;
+    if (!el || !text) return;
     const check = () => setFaded(el.scrollHeight > el.clientHeight + 1);
     check();
     const ro = new ResizeObserver(check);
@@ -27,7 +28,7 @@ function CardSummary({ text, band }) {
   );
 }
 
-export default function TicketCard({
+function TicketCard({
   id,
   title,
   geometry,
@@ -39,7 +40,6 @@ export default function TicketCard({
   onTitleChange,
   onTitleCommit,
   onTitleCancel,
-  onMove,
   onMoveEnd,
   onDropTarget,
   onDrop,
@@ -48,66 +48,25 @@ export default function TicketCard({
   onDragEnd,
   onAddChild,
   onContextMenu,
-  scale,
   children,
   summary,
   summaryBand,
   color = 'white',
   colorDimmed = false,
+  dragEnabled = true,
+  showHandles,
+  showDetail = true,
 }) {
   const cardRef = useRef(null);
-  const dragRef = useRef(null);
-  const movedRef = useRef(false);
-  const scaleRef = useRef(scale);
+  const scaleRef = useCanvasScale();
   const geomRef = useRef(geometry);
   const [draftTitle, setDraftTitle] = useState('');
+  const [lift, setLift] = useState(null);
   const committedRef = useRef(false);
   const draftTitleRef = useRef('');
 
-  scaleRef.current = scale;
   geomRef.current = geometry;
   draftTitleRef.current = draftTitle;
-
-  useEffect(() => {
-    const onMovePtr = (e) => {
-      if (!dragRef.current) return;
-      const s = scaleRef.current;
-      const dx = (e.clientX - dragRef.current.startX) / s;
-      const dy = (e.clientY - dragRef.current.startY) / s;
-      if (!movedRef.current && Math.abs(dx) + Math.abs(dy) < 4) return;
-      movedRef.current = true;
-      onMove({
-        x: dragRef.current.origX + dx,
-        y: dragRef.current.origY + dy,
-        w: geomRef.current.w,
-        h: geomRef.current.h,
-      });
-    };
-
-    const onUp = (e) => {
-      if (!dragRef.current) return;
-      const s = scaleRef.current;
-      const dx = (e.clientX - dragRef.current.startX) / s;
-      const dy = (e.clientY - dragRef.current.startY) / s;
-      const next = {
-        x: dragRef.current.origX + dx,
-        y: dragRef.current.origY + dy,
-        w: geomRef.current.w,
-        h: geomRef.current.h,
-      };
-      dragRef.current = null;
-      if (movedRef.current) onMoveEnd(next);
-      movedRef.current = false;
-      onDragEnd?.();
-    };
-
-    window.addEventListener('pointermove', onMovePtr);
-    window.addEventListener('pointerup', onUp);
-    return () => {
-      window.removeEventListener('pointermove', onMovePtr);
-      window.removeEventListener('pointerup', onUp);
-    };
-  }, [onMove, onMoveEnd, onDragEnd]);
 
   useEffect(() => {
     if (!draft) return;
@@ -126,16 +85,46 @@ export default function TicketCard({
   const handleCardPointerDown = (e) => {
     if (e.button !== 0) return;
     if (draft || e.target.closest('.no-drag')) return;
+    if (!dragEnabled) return;
     e.stopPropagation();
     onSelect?.();
-    dragRef.current = {
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: geomRef.current.x,
-      origY: geomRef.current.y,
-    };
-    movedRef.current = false;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origX = geomRef.current.x;
+    const origY = geomRef.current.y;
+    let moved = false;
     onDragStart?.(id);
+
+    const onMovePtr = (ev) => {
+      const s = scaleRef.current;
+      const dx = (ev.clientX - startX) / s;
+      const dy = (ev.clientY - startY) / s;
+      if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      moved = true;
+      setLift({ x: dx, y: dy });
+    };
+
+    const onUp = (ev) => {
+      window.removeEventListener('pointermove', onMovePtr);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      const s = scaleRef.current;
+      const dx = (ev.clientX - startX) / s;
+      const dy = (ev.clientY - startY) / s;
+      const next = {
+        x: origX + dx,
+        y: origY + dy,
+        w: geomRef.current.w,
+        h: geomRef.current.h,
+      };
+      if (moved) onMoveEnd?.(next);
+      setLift(null);
+      onDragEnd?.();
+    };
+
+    window.addEventListener('pointermove', onMovePtr);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const handleTitleBlur = (e) => {
@@ -176,12 +165,13 @@ export default function TicketCard({
   return (
     <div
       ref={cardRef}
-      className={`ticket-card ${selected ? 'selected' : ''} ${dropTarget ? 'drop-target' : ''} ${draft ? 'draft' : ''} ${hidden ? 'dimmed' : ''} ${colorDimmed ? 'color-dimmed' : ''}`}
+      className={`ticket-card ${selected ? 'selected' : ''} ${dropTarget ? 'drop-target' : ''} ${draft ? 'draft' : ''} ${hidden ? 'dimmed' : ''} ${colorDimmed ? 'color-dimmed' : ''} ${showDetail ? '' : 'simple'}${lift ? ' lifting' : ''}`}
       style={{
         left: geometry.x,
         top: geometry.y,
         width: geometry.w,
         height: geometry.h,
+        transform: lift ? `translate(${lift.x}px, ${lift.y}px)` : undefined,
       }}
       data-ticket-id={id}
       onPointerDown={handleCardPointerDown}
@@ -213,7 +203,7 @@ export default function TicketCard({
             onChange={(e) => setDraftTitle(e.target.value)}
             onKeyDown={handleTitleKeyDown}
           />
-        ) : (
+        ) : showDetail ? (
           <input
             className="ticket-title no-drag"
             key={title}
@@ -222,8 +212,10 @@ export default function TicketCard({
             onBlur={handleTitleBlur}
             onKeyDown={handleTitleKeyDown}
           />
+        ) : (
+          <span className="ticket-title-static">{title}</span>
         )}
-        {!draft && (
+        {showDetail && !draft && (
           <button
             type="button"
             className="card-plus no-drag"
@@ -239,10 +231,10 @@ export default function TicketCard({
         )}
       </div>
       <div className="ticket-body">
-        {(summary || summaryBand) && <CardSummary text={summary} band={summaryBand} />}
+        {showDetail && (summary || summaryBand) && <CardSummary text={summary} band={summaryBand} />}
         {summaryBand ? <div className="ticket-nest">{children}</div> : children}
       </div>
-      {selected && !draft && (
+      {showDetail && (showHandles ?? selected) && !draft && (
         <>
           <div
             className="reparent-handle no-drag"
@@ -270,3 +262,5 @@ export default function TicketCard({
     </div>
   );
 }
+
+export default memo(TicketCard);

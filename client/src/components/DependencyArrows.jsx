@@ -1,18 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { BOARD_H, BOARD_W } from '../constants.js';
 
 const RADIUS = 12;
 const STUB = 18;
-
-function boxFromEl(el, boardRect, scale) {
-  const r = el.getBoundingClientRect();
-  return {
-    x: (r.left - boardRect.left) / scale,
-    y: (r.top - boardRect.top) / scale,
-    w: r.width / scale,
-    h: r.height / scale,
-  };
-}
 
 function pickAnchors(from, to) {
   const fromCx = from.x + from.w / 2;
@@ -206,68 +196,57 @@ export function findLca(root, a, b) {
   return hits[0] || null;
 }
 
+export function groupDepsByHost(tree, dependencies) {
+  const map = new Map();
+  for (const dep of dependencies) {
+    const host = findLca(tree, dep.from, dep.to);
+    if (!host) continue;
+    let list = map.get(host.id);
+    if (!list) {
+      list = [];
+      map.set(host.id, list);
+    }
+    list.push(dep);
+  }
+  return map;
+}
+
+function buildLines(dependencies, rects) {
+  const next = [];
+  for (const dep of dependencies) {
+    const from = rects?.get(dep.from);
+    const to = rects?.get(dep.to);
+    if (!from || !to) continue;
+    const routed = roundedPath(routePoints(pickAnchors(from, to)));
+    if (!routed.d) continue;
+    next.push({
+      key: `${dep.from}-${dep.to}`,
+      from: dep.from,
+      to: dep.to,
+      fromX: from.x,
+      fromY: from.y + from.h / 2,
+      d: routed.d,
+      pts: routed.pts,
+      mx: 0,
+      my: 0,
+      message: dep.message || '',
+    });
+  }
+  placeLabels(next);
+  return next;
+}
+
 export default function DependencyArrows({
   dependencies,
-  boardRef,
-  scale,
-  pan,
-  tree,
+  rects,
   hostId = 'board',
   nested = false,
 }) {
-  const svgRef = useRef(null);
-  const [lines, setLines] = useState([]);
   const markerId = `arrowhead-${hostId}`;
-
-  useEffect(() => {
-    const update = () => {
-      if (!boardRef.current || !svgRef.current) return;
-      const originRect = svgRef.current.getBoundingClientRect();
-      const next = [];
-
-      for (const dep of dependencies) {
-        const fromEl = boardRef.current.querySelector(`[data-ticket-id="${dep.from}"]`);
-        const toEl = boardRef.current.querySelector(`[data-ticket-id="${dep.to}"]`);
-        if (!fromEl || !toEl) continue;
-
-        const from = boxFromEl(fromEl, originRect, scale);
-        const to = boxFromEl(toEl, originRect, scale);
-        const routed = roundedPath(routePoints(pickAnchors(from, to)));
-        if (!routed.d) continue;
-
-        next.push({
-          key: `${dep.from}-${dep.to}`,
-          from: dep.from,
-          to: dep.to,
-          fromX: from.x,
-          fromY: from.y + from.h / 2,
-          d: routed.d,
-          pts: routed.pts,
-          mx: 0,
-          my: 0,
-          message: dep.message || '',
-        });
-      }
-
-      placeLabels(next);
-      setLines(next);
-    };
-
-    update();
-    const ro = new ResizeObserver(update);
-    if (boardRef.current) ro.observe(boardRef.current);
-    if (svgRef.current) ro.observe(svgRef.current);
-    window.addEventListener('resize', update);
-
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', update);
-    };
-  }, [dependencies, boardRef, scale, pan, tree]);
+  const lines = useMemo(() => buildLines(dependencies, rects), [dependencies, rects]);
 
   return (
     <svg
-      ref={svgRef}
       className={`arrows-layer${nested ? ' arrows-layer-nested' : ''}`}
       width={nested ? '100%' : BOARD_W}
       height={nested ? '100%' : BOARD_H}

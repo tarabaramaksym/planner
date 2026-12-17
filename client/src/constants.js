@@ -9,6 +9,7 @@ export const BOARD_W = 16000;
 export const BOARD_H = 12000;
 export const SCALE_MIN = 0.06;
 export const SCALE_MAX = 2;
+export const DETAIL_SCALE = 0.5;
 export const REGION_LABEL_SCALE = 0.25;
 
 export const STORAGE_ROOT = 'planner.activeRootId';

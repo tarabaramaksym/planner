@@ -96,10 +96,56 @@ textarea {
   border-bottom: 1px solid #cfd6dd;
 }
 
+.toolbar-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
 .toolbar-title {
   font-weight: 600;
-  flex: 1;
   font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbar > .toolbar-title {
+  flex: 1;
+}
+
+.toolbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #5a6876;
+  border-radius: 4px;
+}
+
+.tool-btn:hover {
+  background: #e4eaef;
+  color: #3a4654;
+}
+
+.tool-btn.active {
+  background: #fff;
+  border-color: #c5ced6;
+  color: #2c3e50;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
 }
 
 .toolbar-hint {
@@ -243,8 +289,29 @@ textarea {
   -webkit-user-select: none;
 }
 
-.canvas-wrap.panning {
+.canvas-wrap.tool-cursor {
+  cursor: crosshair;
+}
+
+.canvas-wrap.panning,
+.canvas-wrap.moving-selection {
   cursor: grabbing;
+}
+
+.canvas-wrap.tool-cursor .ticket-card.selected {
+  cursor: grab;
+}
+
+.canvas-wrap.tool-cursor.moving-selection .ticket-card.selected {
+  cursor: grabbing;
+}
+
+.marquee-rect {
+  position: absolute;
+  border: 1px solid #4a7c9e;
+  background: rgba(74, 124, 158, 0.14);
+  pointer-events: none;
+  z-index: 50;
 }
 
 .canvas-board {
@@ -256,6 +323,10 @@ textarea {
   background-size: 18px 18px;
   min-width: 16000px;
   min-height: 12000px;
+}
+
+.canvas-board.lod-far {
+  background-image: none;
 }
 
 .ticket-card {
@@ -284,6 +355,15 @@ textarea {
 
 .ticket-card.draft {
   border-style: dashed;
+}
+
+.ticket-card.simple {
+  box-shadow: none;
+}
+
+.ticket-card.lifting {
+  z-index: 8;
+  will-change: transform;
 }
 
 .ticket-header {
@@ -336,6 +416,19 @@ textarea {
   background: #fff;
   border-radius: 2px;
   padding: 2px 4px;
+}
+
+.ticket-title-static {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  font-weight: 600;
+  font-size: 12px;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .card-plus {
@@ -900,6 +993,25 @@ textarea {
   background: #c5d4e4;
 }
 
+.toolbar-search {
+  width: 140px;
+  border: 1px solid #c5ced6;
+  background: #fff;
+  color: #3a4654;
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 12px;
+  outline: none;
+}
+
+.toolbar-search:focus {
+  border-color: #8aa3b8;
+}
+
+.toolbar-search::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
 .toolbar-colors {
   display: flex;
   align-items: center;
@@ -1028,13 +1140,16 @@ textarea {
 
 .sheet-wrap {
   flex: 1;
+  min-width: 0;
   overflow: auto;
   background: #fff;
 }
 
 .sheet {
-  border-collapse: collapse;
+  width: max-content;
   min-width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
 }
 
 .sheet th,
@@ -1042,6 +1157,9 @@ textarea {
   border: 1px solid #d4dbe3;
   padding: 0;
   vertical-align: stretch;
+  min-width: 144px;
+  max-width: 280px;
+  overflow-wrap: anywhere;
 }
 
 .sheet thead th {
@@ -1050,17 +1168,20 @@ textarea {
   z-index: 2;
   background: #eef2f6;
   font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
 }
 
 .sheet-gutter {
-  width: 36px;
-  min-width: 36px;
+  width: 30px;
+  min-width: 30px;
+  max-width: 30px;
   text-align: center;
   background: #f3f5f7;
   color: #8a96a3;
   font-size: 11px;
   font-weight: 600;
-  padding: 4px 6px;
+  padding: 2px 3px;
 }
 
 .sheet thead .sheet-gutter {
@@ -1076,7 +1197,6 @@ textarea {
 
 .sheet input {
   width: 100%;
-  min-width: 88px;
   border: none;
   background: transparent;
   padding: 5px 8px;
@@ -1085,7 +1205,61 @@ textarea {
   outline: none;
 }
 
+.sheet textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  max-height: 112px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: none;
+  padding: 5px 8px;
+  resize: none;
+  font: inherit;
+  line-height: 1.35;
+  color: inherit;
+  background: transparent;
+  overflow-wrap: anywhere;
+  field-sizing: content;
+  outline: none;
+}
+
+.sheet .sheet-checkbox {
+  display: block;
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  margin: 6px auto;
+  padding: 0;
+  accent-color: #5b87a8;
+}
+
+.sheet-boolean-cell {
+  width: 132px;
+  min-width: 132px !important;
+  max-width: 132px !important;
+  text-align: center;
+}
+
+.sheet-boolean-header {
+  width: 132px;
+  min-width: 132px !important;
+  max-width: 132px !important;
+}
+
+.sheet-load-more-row td {
+  height: 1px;
+  border: none;
+  padding: 0;
+}
+
 .sheet input:focus {
+  background: #fff;
+  box-shadow: inset 0 0 0 2px #5b87a8;
+}
+
+.sheet textarea:focus {
   background: #fff;
   box-shadow: inset 0 0 0 2px #5b87a8;
 }
