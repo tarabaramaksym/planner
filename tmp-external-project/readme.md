@@ -1,3 +1,0 @@
-# External Repo
-
-hello world
